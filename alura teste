@@ -1,0 +1,231 @@
+// ==UserScript==
+// @name         New Userscript
+// @namespace    http://tampermonkey.net/
+// @version      2026-03-18
+// @description  try to take over the world!
+// @author       You
+// @match        https://raw.githubusercontent.com/Data-Mainer/semprecisarses/main/alurkx.js
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=githubusercontent.com
+// @grant        none
+// ==/UserScript==
+
+(function() {
+  'use strict';
+
+  waitForBody();
+
+  function waitForBody() {
+    if (!document.body) {
+      setTimeout(waitForBody, 100);
+      return;
+    }
+    if (document.getElementById('alurk-panel')) return;
+    init();
+  }
+
+  // Verifica a cada 2 segundos se o painel ainda existe no DOM
+  setInterval(function() {
+    if (!document.getElementById('alurk-panel') && document.body) init();
+  }, 2000);
+
+  function init() {
+    if (document.getElementById('alurk-panel')) return;
+
+    var running = 0, done = 0, errors = 0, darkActive = false;
+
+    // Carregar preferências de modo escuro da sessão
+    try {
+      darkActive = sessionStorage.getItem('alurk_dark') === '1';
+    } catch (e) {}
+
+    var autoRunning = false;
+    try {
+      autoRunning = sessionStorage.getItem('alurk_auto') === '1';
+    } catch (e) {}
+
+    function toggleDark() {
+      darkActive = !darkActive;
+      try {
+        sessionStorage.setItem('alurk_dark', darkActive ? '1' : '0');
+      } catch (e) {}
+      aplicarDark();
+      var b = document.getElementById('alurk-dark-btn');
+      if (b) b.textContent = darkActive ? 'Desativar Modo Escuro' : 'Ativar Modo Escuro';
+    }
+
+    function aplicarDark() {
+      var ex = document.getElementById('alurk-dark');
+      if (darkActive) {
+        if (ex) return;
+        var s = document.createElement('style');
+        s.id = 'alurk-dark';
+        // Estilos CSS para forçar cores escuras na Alura
+        s.textContent = 'html,body,div,section,main,article,aside,header,footer,nav{background:#0a0a0f!important}p,span,h1,h2,h3,h4,li,td,th,label{color:#d0c8ff!important}a{color:#a78bfa!important}';
+        document.head.appendChild(s);
+      } else {
+        if (ex) ex.remove();
+      }
+    }
+
+    // Injeção de CSS do Painel Alurk
+    if (!document.getElementById('alurk-style')) {
+      var st = document.createElement('style');
+      st.id = 'alurk-style';
+      st.textContent = `
+        #alurk-panel{position:fixed;top:40px;right:40px;z-index:2147483647;width:200px;padding:18px;border-radius:18px;background:#0d0d0d;box-shadow:0 0 25px #a855f7;text-align:center;color:#d8b4fe;cursor:grab;font-family:Arial,sans-serif;}
+        #alurk-panel.grabbing{cursor:grabbing}
+        #alurk-title{font-size:18px;font-weight:bold;margin-bottom:12px;background:linear-gradient(90deg,#a855f7,#e9d5ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+        .al-btn{width:100%;padding:8px;margin:6px 0;border:none;border-radius:10px;background:#7e22ce;color:#f3e8ff;font-weight:bold;cursor:pointer;font-size:13px;font-family:Arial,sans-serif;transition:.2s;display:block;}
+        .al-btn:hover{box-shadow:0 0 12px #c084fc;transform:scale(1.05);}
+        .al-btn.running{background:#be123c!important;}
+        .al-btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important;}
+        #alurk-credit{margin-top:12px;font-size:10px;opacity:.6;}
+        #alurk-log{background:rgba(0,0,0,.6);border-radius:8px;padding:6px;font-family:monospace;font-size:9px;text-align:left;max-height:90px;overflow-y:auto;margin-top:8px;line-height:1.8;display:none;}`;
+      document.head.appendChild(st);
+    }
+
+    // Construção do HTML do Painel
+    var panel = document.createElement('div');
+    panel.id = 'alurk-panel';
+    panel.innerHTML = `
+      <div id="alurk-title">Alurk</div>
+      <button class="al-btn" id="alurk-auto-btn">Fazer Automático</button>
+      <button class="al-btn" id="alurk-step-btn">Fazer Normal</button>
+      <button class="al-btn" id="alurk-dark-btn">${darkActive ? 'Desativar Modo Escuro' : 'Ativar Modo Escuro'}</button>
+      <div id="alurk-log"></div>
+      <div id="alurk-credit">Made by Miner · Data Miner</div>`;
+    document.body.appendChild(panel);
+
+    aplicarDark();
+
+    var logEl = document.getElementById('alurk-log');
+    var autoBtn = document.getElementById('alurk-auto-btn');
+    var stepBtn = document.getElementById('alurk-step-btn');
+
+    // Lógica de Arrastar (Drag and Drop) do Painel
+    var ox = 0, oy = 0, drag = false;
+    panel.addEventListener('mousedown', function(e) {
+      if (e.target.tagName === 'BUTTON') return;
+      drag = true;
+      ox = e.clientX - panel.offsetLeft;
+      oy = e.clientY - panel.offsetTop;
+      panel.classList.add('grabbing');
+    });
+    document.addEventListener('mouseup', function() {
+      drag = false;
+      panel.classList.remove('grabbing');
+    });
+    document.addEventListener('mousemove', function(e) {
+      if (!drag) return;
+      panel.style.right = 'auto';
+      panel.style.left = (e.clientX - ox) + 'px';
+      panel.style.top = (e.clientY - oy) + 'px';
+    });
+
+    // Função de Sleep (pausa)
+    function sl(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
+    // Logger interno do bot
+    function lg(msg, type) {
+      logEl.style.display = 'block';
+      var d = document.createElement('div');
+      d.style.color = { ok: '#86efac', er: '#f87171', wn: '#fcd34d', in: '#a78bfa' }[type] || '#a78bfa';
+      d.textContent = msg;
+      logEl.appendChild(d);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    // Banco de dados rudimentar para validar respostas
+    var CERTO = ['muito bem', 'correto', 'parabens', 'exato', 'isso mesmo', 'acertou', 'perfeito', 'excelente'];
+    var ERRADO = ['vamos pensar', 'que tal tentar', 'quase', 'tente novamente', 'nao foi', 'incorreto', 'errado'];
+
+    function ehCerto(s) {
+      var m = (s || '').toLowerCase();
+      return CERTO.some(function(p) { return m.includes(p); });
+    }
+
+    // Navegação entre aulas
+    function achaBotaoNav() {
+      var next = document.querySelector('a[class*="control__button"][class*="next"]');
+      if (next && next.offsetParent && next.href && !next.href.endsWith('#')) return next;
+      // ... outras lógicas de busca de botões de continuidade
+      return null;
+    }
+
+    async function avancar() {
+      for (var t = 0; t < 5; t++) {
+        var el = achaBotaoNav();
+        if (el) {
+          lg('navegando...', 'in');
+          if (el.href && el.href.length > 10) location.href = el.href;
+          else el.click();
+          return true;
+        }
+        await sl(60);
+      }
+      return false;
+    }
+
+    // Automação de Vídeos
+    async function fazerVideo() {
+      var vids = Array.from(document.querySelectorAll('video')).filter(v => v.offsetParent);
+      if (!vids.length) return;
+      for (var v of vids) {
+        try {
+          v.muted = true;
+          v.volume = 0;
+          if (isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration - 0.5;
+          // Dispara eventos para enganar o sistema da Alura
+          ['timeupdate', 'ended'].forEach(e => v.dispatchEvent(new Event(e, { bubbles: true })));
+          await v.play();
+          await sl(100);
+          v.pause();
+          done++;
+          lg('video ok', 'ok');
+        } catch (e) {
+          errors++;
+          lg('video err', 'er');
+        }
+      }
+    }
+
+    // Automação de Exercícios (Sort e Questão)
+    async function fazerQuestao() {
+      var section = document.querySelector('[data-task-type]');
+      if (!section) return;
+      var tipo = section.getAttribute('data-task-type') || '';
+
+      if (tipo === 'sortblocks') {
+        // Lógica para ordenar blocos (arrastar e soltar código)
+        // ...
+      }
+
+      if (tipo.includes('choice')) {
+        // Clica na primeira opção que tenha feedback positivo nos metadados
+        // ...
+      }
+    }
+
+    async function rodarCiclo() {
+      try {
+        await fazerVideo();
+        await fazerQuestao();
+        // ... avança para próxima aula
+      } catch (e) {
+        lg('ERRO: ' + e.message, 'er');
+      }
+    }
+
+    autoBtn.onclick = async function modoAutomatico() {
+      if (running) { pararAuto(); return; }
+      running = 1;
+      lg('iniciando...', 'ok');
+      await rodarCiclo();
+    };
+
+    stepBtn.onclick = async function modoNormal() {
+      // Faz apenas a aula atual e para
+    };
+
+  }
+})();
